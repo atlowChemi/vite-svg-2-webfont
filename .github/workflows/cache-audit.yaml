@@ -14,6 +14,26 @@ concurrency:
     cancel-in-progress: true
 
 jobs:
+    required-checks:
+        name: Cache audit required checks
+        if: always()
+        needs: [select-work, build-audits, pipelines]
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        steps:
+            - name: Verify audit results
+              env:
+                  NEEDS_JSON: ${{ toJSON(needs) }}
+              run: |
+                  jq -e '
+                    (.["select-work"].outputs.work | fromjson | .workers) as $workers |
+                    .["select-work"].result == "success" and
+                    .["build-audits"].result == "success" and
+                    ($workers | type) == "array" and
+                    (.pipelines.result == "success" or
+                      (($workers | length) == 0 and .pipelines.result == "skipped"))
+                  ' <<< "$NEEDS_JSON"
+
     select-work:
         name: Select affected audit work
         runs-on: ubuntu-latest
