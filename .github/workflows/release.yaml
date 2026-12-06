@@ -135,7 +135,7 @@ jobs:
 
             - name: Upload to native release
               if: needs.release.outputs.native-released == 'true'
-              uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+              uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
               with:
                   tag_name: ${{ needs.release.outputs.native-tag }}
                   files: packages/webfont-generator/**/*.node
@@ -197,7 +197,7 @@ jobs:
                   echo '```' >> "$GITHUB_STEP_SUMMARY"
 
             - name: Upload release assets
-              uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+              uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
               with:
                   tag_name: ${{ needs.release.outputs.plugin-tag }}
                   files: packages/vite-svg-2-webfont/*.tgz
@@ -228,7 +228,7 @@ jobs:
                   echo 'Approve with `pnpm stage approve <id> --otp <code>` from a 2FA-enrolled maintainer machine.' >> "$GITHUB_STEP_SUMMARY"
                   pnpm pipeline browser-publish --full | tee -a "$GITHUB_STEP_SUMMARY"
             - name: Upload release assets
-              uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+              uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
               with:
                   tag_name: ${{ needs.release.outputs.browser-tag }}
                   files: packages/webfont-browser/*.tgz
