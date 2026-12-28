@@ -68,10 +68,21 @@ function sync() {
         const text = read(path);
         const notes = section(dir, next);
         const heading = `## [${next}](https://github.com/atlowChemi/vite-svg-2-webfont/compare/${component}-v${before}...${component}-v${next}) (${date})`;
+        let dependencySummarySeen = false;
+        let updated = notes
+            .split('\n\n')
+            .filter(entry => {
+                if (entry !== '- Update dependencies and tooling.') return true;
+                if (dependencySummarySeen) return false;
+                dependencySummarySeen = true;
+                return true;
+            })
+            .join('\n\n');
         // Only decorate the newly generated plain heading; preserve history and rerun dates.
         if (notes.split('\n')[0] === `## ${next}`) {
-            writeFileSync(path, text.replace(notes, notes.replace(/^## [^\n]+/, heading)));
+            updated = updated.replace(/^## [^\n]+/, heading);
         }
+        if (updated !== notes) writeFileSync(path, text.replace(notes, updated));
     }
 }
 
