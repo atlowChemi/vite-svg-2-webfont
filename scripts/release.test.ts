@@ -75,6 +75,9 @@ it('versions intents with pnpm, synchronizes Cargo, and publishes only reviewed 
         run('git', 'rm', '.changeset/invalid.md');
         run('git', 'commit', '-m', 'remove invalid intent');
         run('pnpm', 'change', '@atlowchemi/webfont-generator', '--bump', 'minor', '--summary', 'Fix engine output.');
+        for (let i = 0; i < 3; i++) {
+            run('pnpm', 'change', '@atlowchemi/webfont-generator', '--bump', 'patch', '--summary', 'Update dependencies and tooling.');
+        }
         run('pnpm', 'change', 'check');
         run('git', 'add', '.');
         run('git', 'commit', '-m', 'intent');
@@ -89,6 +92,8 @@ it('versions intents with pnpm, synchronizes Cargo, and publishes only reviewed 
         expect(notes).toContain('Fix engine output.');
         expect(notes).toContain('### Minor Changes');
         expect(notes).toContain('Existing history.');
+        expect(notes.match(/^- Update dependencies and tooling\.$/gm)).toHaveLength(1);
+        expect(read(`${native}/CHANGELOG.md`).match(/^- Update dependencies and tooling\.$/gm)).toHaveLength(1);
         expect(read(`${native}/CHANGELOG.md`)).toContain('/compare/webfont-generator-v1.0.0...webfont-generator-v1.1.0');
         expect(read(`${plugin}/CHANGELOG.md`)).toContain('/compare/vite-svg-2-webfont-v1.0.0...vite-svg-2-webfont-v1.0.1');
         expect(read(`${browser}/CHANGELOG.md`)).toBe('# Changelog\n\n## 1.0.0\n\nExisting history.\n');
@@ -106,6 +111,7 @@ it('versions intents with pnpm, synchronizes Cargo, and publishes only reviewed 
         expect(plan.map(({ tag }: { tag: string }) => tag)).toEqual(['webfont-generator-v1.1.0', 'webfont-engine-v1.1.0', 'vite-svg-2-webfont-v1.0.1']);
         expect(plan[1].notes).toContain('/compare/webfont-engine-v1.0.0...webfont-engine-v1.1.0');
         expect(plan[1].notes).not.toContain('Existing history.');
+        expect(plan[1].notes.match(/^- Update dependencies and tooling\.$/gm)).toHaveLength(1);
         expect(JSON.parse(run('node', script, 'plan', run('git', 'rev-parse', 'HEAD')))).toEqual([]);
         // A later merge regenerates the live proposal from main, not from its prior bumps.
         run('git', 'checkout', '--detach', releaseBase);
