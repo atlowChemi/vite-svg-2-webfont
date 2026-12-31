@@ -192,7 +192,7 @@ Give each weight its own folder of matching file names. The designs share one fo
 
 ## Color glyphs
 
-Keep the SVG colors for selected icons. Color glyphs need TTF, WOFF, or WOFF2 output; the other icons still follow the text color. Some platforms, such as Safari on macOS, show the single-color version instead.
+Keep the SVG colors for selected icons. Color glyphs need TTF, WOFF, or WOFF2 output; the other icons still follow the text color. Safari draws translucent text-color layers as opaque; see [browser support](/guide/features/color-glyphs#browser-and-platform-support).
 
 <ExampleTabs :tabs="{ config: 'vite.config.ts', icons: 'icons/', css: 'Generated CSS', output: 'Output' }">
 <template #config>
@@ -249,7 +249,7 @@ The custom template reads `colorSlots.secondary`, the generated palette index. S
 </template>
 </ExampleTabs>
 
-Palette overrides use explicit colors, not per-element `var(--secondary-color)` or `currentColor`. Select predefined palettes for your themes; only the foreground follows an inherited CSS variable here. Identical resolved RGB fills share a slot across selected icons and variants, with their layer opacity retained. Slots do not affect monochrome icons. Platforms using the monochrome fallback lose the secondary color; see [color compatibility](/guide/features/color-glyphs#browser-and-platform-support).
+Palette overrides use explicit colors, not per-element `var(--secondary-color)` or `currentColor`. Select predefined palettes for your themes; only the foreground follows an inherited CSS variable here. Identical resolved RGB fills share a slot across selected icons and variants, with their layer opacity retained. Slots do not affect monochrome icons. Safari draws slot colors without their layer opacity, and platforms using the monochrome fallback lose the secondary color; see [color compatibility](/guide/features/color-glyphs#browser-and-platform-support).
 
 ## Pinned codepoints
 
