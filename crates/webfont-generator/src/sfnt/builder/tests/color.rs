@@ -15,7 +15,7 @@ use crate::pipeline::TtfGlyphCache;
 use crate::sfnt::SerializedFontTables;
 use crate::svg::types::ProcessedGlyph;
 use crate::svg::{prepare_svg_font, svg_options_from_options};
-use crate::types::color::ProcessedColorLayer;
+use crate::types::color::{ProcessedColorLayer, ResolvedLayerPaint};
 use crate::{
     ColorGlyphSelection, FontType, FontVariant, GenerateWebfontsOptions, prepare_variant_family,
 };
@@ -388,7 +388,8 @@ fn color_identity_cache_and_auxiliary_counts() {
     assert_eq!(font.maxp().unwrap().num_glyphs(), 8);
     assert_eq!(font.hmtx().unwrap().h_metrics().len(), 8);
     assert_eq!(font.post().unwrap().num_glyphs(), Some(8));
-    assert_eq!(font.cpal().unwrap().num_palette_entries(), 2);
+    // Red, blue, and the translucent red that only COLR v0 uses.
+    assert_eq!(font.cpal().unwrap().num_palette_entries(), 3);
     let woff2 = tables_to_woff2(&initial, 11, None).unwrap();
     let decoded = ::woff::version2::decompress(&woff2).unwrap();
     let decoded_font = FontRef::new(&decoded).unwrap();
@@ -431,6 +432,137 @@ fn color_identity_cache_and_auxiliary_counts() {
     let mono = generate(&glyphs, Some(&mut cache));
     assert_eq!(mono.ttf(), generate(&glyphs, None).ttf());
     assert!(FontRef::new(mono.ttf()).unwrap().colr().is_err());
+}
+
+type V0Glyph = (u16, Vec<(u16, u16)>);
+
+/// Read COLR v0 as (base glyph, [(layer glyph, palette index)]).
+fn v0_glyphs(font: &FontRef<'_>) -> Vec<V0Glyph> {
+    let colr = font.colr().unwrap();
+    let layers = colr.layer_records().unwrap().unwrap();
+    colr.base_glyph_records()
+        .unwrap()
+        .unwrap()
+        .iter()
+        .map(|base| {
+            let first = usize::from(base.first_layer_index());
+            let layers = &layers[first..first + usize::from(base.num_layers())];
+            (
+                base.glyph_id().to_u16(),
+                layers
+                    .iter()
+                    .map(|layer| (layer.glyph_id().to_u16(), layer.palette_index()))
+                    .collect(),
+            )
+        })
+        .collect()
+}
+
+fn palette(font: &FontRef<'_>) -> Vec<[u8; 4]> {
+    let cpal = font.cpal().unwrap();
+    let colors = cpal.color_records_array().unwrap().unwrap();
+    colors
+        .iter()
+        .map(|c| [c.red(), c.green(), c.blue(), c.alpha()])
+        .collect()
+}
+
+#[test]
+fn color_v0_layers_mirror_v1_with_palette_alpha() {
+    let path = |attributes: &str| format!(r#"<path {attributes} d="M10 10H90V90H10Z"/>"#);
+    let first = [
+        r#"fill="red""#,
+        r#"fill="red" fill-opacity="0.5""#,
+        r#"fill="currentColor""#,
+        r#"fill="currentColor" fill-opacity="0.25""#,
+        r##"fill="#00ff00" fill-opacity="0.5""##,
+    ]
+    .map(path)
+    .concat();
+    let second = [r#"fill="red" fill-opacity="0.5""#, r#"fill="blue""#]
+        .map(path)
+        .concat();
+    let (mut resolved, glyphs) = prepare(&[&first, &second]);
+    resolved.color_slots.insert("accent".into(), [0, 255, 0]);
+    let tables = build(ttf_options_from_options(&resolved), &glyphs, None).unwrap();
+    let font = FontRef::new(tables.ttf()).unwrap();
+    assert_eq!(font.colr().unwrap().version(), 1);
+    assert_eq!(
+        palette(&font),
+        [
+            [0, 255, 0, 255], // The slot, then colors in source order.
+            [255, 0, 0, 255],
+            [0, 0, 255, 255],
+            [255, 0, 0, 128], // v0-only entries never shift the ones above.
+        ]
+    );
+    assert_eq!(
+        v0_glyphs(&font),
+        [
+            // Translucent text color and slot layers stay themeable but opaque.
+            (1, vec![(3, 1), (4, 3), (5, 0xffff), (6, 0xffff), (7, 0)]),
+            (2, vec![(8, 3), (9, 2)]),
+        ]
+    );
+}
+
+#[test]
+fn color_v0_keeps_invisible_layers_invisible() {
+    let (mut resolved, mut glyphs) = prepare(&[&[
+        r##"<path fill="#00ff00" d="M10 10H90V90H10Z"/>"##,
+        r#"<path fill="currentColor" d="M10 10H90V90H10Z"/>"#,
+    ]
+    .concat()]);
+    resolved.color_slots.insert("accent".into(), [0, 255, 0]);
+    // Set alpha directly: SVG parsing may drop invisible paths.
+    glyphs[0].color_layers = Some(
+        glyphs[0]
+            .color_layers
+            .as_ref()
+            .unwrap()
+            .iter()
+            .map(|layer| ProcessedColorLayer {
+                outline: Arc::clone(&layer.outline),
+                outline_hash: layer.outline_hash,
+                paint: match layer.paint {
+                    ResolvedLayerPaint::Foreground { .. } => {
+                        ResolvedLayerPaint::Foreground { alpha: 0.0 }
+                    }
+                    ResolvedLayerPaint::Solid {
+                        red, green, blue, ..
+                    } => ResolvedLayerPaint::Solid {
+                        red,
+                        green,
+                        blue,
+                        alpha: 0.0,
+                    },
+                },
+            })
+            .collect(),
+    );
+    let tables = build(ttf_options_from_options(&resolved), &glyphs, None).unwrap();
+    let font = FontRef::new(tables.ttf()).unwrap();
+    assert_eq!(v0_glyphs(&font), [(1, vec![(2, 1), (3, 2)])]);
+    assert_eq!(palette(&font)[1..], [[0, 255, 0, 0], [0, 0, 0, 0]]);
+}
+
+#[test]
+fn color_v0_translucency_never_exhausts_the_palette() {
+    let (mut options, glyphs) =
+        prepare(&[r##"<path fill="#ffffff" fill-opacity="0.5" d="M10 10H90V90H10Z"/>"##]);
+    // Leave one free entry: the opaque color takes it, so v0 falls back to that color.
+    options.color_slots = (0..u16::MAX - 1)
+        .map(|index| {
+            (
+                format!("slot{index:05}"),
+                [0, (index >> 8) as u8, index as u8],
+            )
+        })
+        .collect();
+    let tables = build(ttf_options_from_options(&options), &glyphs, None).unwrap();
+    let font = FontRef::new(tables.ttf()).unwrap();
+    assert_eq!(font.cpal().unwrap().num_palette_entries(), u16::MAX);
+    assert_eq!(v0_glyphs(&font), [(1, vec![(2, u16::MAX - 1)])]);
 }
 
 #[test]

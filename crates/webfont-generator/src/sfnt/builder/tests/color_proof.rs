@@ -232,6 +232,25 @@ fn color_proof_production_pipeline_and_containers() {
                 .collect::<Vec<_>>(),
             vec![GlyphId16::new(1), GlyphId16::new(2)]
         );
+        // COLR v0 carries the same layers for renderers without v1 support.
+        assert_eq!(
+            colr.base_glyph_records()
+                .unwrap()
+                .unwrap()
+                .iter()
+                .map(|b| (b.glyph_id().to_u16(), b.first_layer_index(), b.num_layers()))
+                .collect::<Vec<_>>(),
+            [(1, 0, 2), (2, 2, 2)]
+        );
+        assert_eq!(
+            colr.layer_records()
+                .unwrap()
+                .unwrap()
+                .iter()
+                .map(|l| (l.glyph_id().to_u16(), l.palette_index()))
+                .collect::<Vec<_>>(),
+            [(5, 0), (6, 0xffff), (7, 1), (8, 0xffff)]
+        );
         let layers = colr.layer_list().unwrap().unwrap();
         for (index, (palette, alpha)) in [(0, 1.0), (0xffff, 0.25), (1, 1.0), (0xffff, 0.25)]
             .into_iter()

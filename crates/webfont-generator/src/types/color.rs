@@ -6,7 +6,8 @@ use indexmap::IndexSet;
 #[cfg(any(feature = "fs", feature = "in_memory"))]
 use kurbo::BezPath;
 
-/// Select logical glyphs whose solid SVG fills are preserved as COLR v1 paint.
+/// Select logical glyphs whose solid SVG fills are preserved as COLR paint
+/// (v1, plus v0 records for renderers without v1 support, such as Safari).
 /// Names refer to the final names after rename hooks, across all variants.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ColorGlyphSelection {

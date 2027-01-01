@@ -3,7 +3,8 @@ use std::hash::Hasher;
 use std::io::{Error, ErrorKind};
 
 use write_fonts::tables::colr::{
-    BaseGlyphList, BaseGlyphPaint, Colr, LayerList, Paint, PaintColrLayers, PaintGlyph, PaintSolid,
+    BaseGlyph, BaseGlyphList, BaseGlyphPaint, Colr, Layer, LayerList, Paint, PaintColrLayers,
+    PaintGlyph, PaintSolid,
 };
 use write_fonts::tables::cpal::{ColorRecord, Cpal};
 use write_fonts::tables::glyf::SimpleGlyph;
@@ -63,8 +64,13 @@ pub(super) fn build_color(
         palette_indices.insert((red, green, blue), index);
         palette.push(ColorRecord::new(blue, green, red, 255));
     }
+    let slot_count = palette.len();
     let mut paints = Vec::new();
     let mut bases = Vec::new();
+    // COLR v0 copy of the same layers, for Safari, which has no COLR v1 support.
+    // Renderers that support v1 ignore it.
+    let mut v0_bases = Vec::new();
+    let mut v0_layers = Vec::new();
     for (index, glyph) in glyphs.iter().enumerate() {
         let Some(layers) = &glyph.color_layers else {
             continue;
@@ -73,6 +79,12 @@ pub(super) fn build_color(
             continue;
         }
         let mut leaves = Vec::with_capacity(layers.len());
+        // Every layer is a distinct glyph, so the glyph limit also bounds these u16 values.
+        v0_bases.push(BaseGlyph::new(
+            GlyphId16::new((index + 1) as u16),
+            v0_layers.len() as u16,
+            layers.len() as u16,
+        ));
         for layer in layers.iter() {
             let gid = (selectable_count + result.layers.len()) as u16;
             let (palette_index, alpha) = match layer.paint {
@@ -104,6 +116,7 @@ pub(super) fn build_color(
                     (palette_index, alpha)
                 }
             };
+            v0_layers.push((GlyphId16::new(gid), palette_index, alpha));
             let outline = quadratic_path(&layer.outline)
                 .and_then(|path| {
                     SimpleGlyph::from_bezpath(&path)
@@ -145,8 +158,14 @@ pub(super) fn build_color(
     if bases.is_empty() {
         return Ok(result);
     }
+    // Resolve v0 colors last, so their extra entries follow every v1 palette index.
+    let v0_layers = resolve_v0_layers(v0_layers, slot_count, &mut palette);
     let cpal = build_palette(palette)?;
     let colr = Colr {
+        num_base_glyph_records: v0_bases.len() as u16,
+        base_glyph_records: Some(v0_bases).into(),
+        num_layer_records: v0_layers.len() as u16,
+        layer_records: Some(v0_layers).into(),
         base_glyph_list: Some(BaseGlyphList::new(bases.len() as u32, bases)).into(),
         layer_list: Some(LayerList::new(paints.len() as u32, paints)).into(),
         ..Default::default()
@@ -154,6 +173,43 @@ pub(super) fn build_color(
     result.tables.push(dump_ttf_table(&colr, "COLR")?);
     result.tables.push(dump_ttf_table(&cpal, "CPAL")?);
     Ok(result)
+}
+
+/// COLR v0 layers have no alpha of their own, so translucent colors get palette entries
+/// that carry it. The text color and named slots keep their index and become opaque
+/// instead: a separate entry would stop following the text color or palette overrides.
+fn resolve_v0_layers(
+    layers: Vec<(GlyphId16, u16, f32)>,
+    slot_count: usize,
+    palette: &mut Vec<ColorRecord>,
+) -> Vec<Layer> {
+    let mut translucent = HashMap::new();
+    layers
+        .into_iter()
+        .map(|(gid, index, alpha)| {
+            let alpha = (alpha * 255.0).round() as u8;
+            let themed = index == u16::MAX || usize::from(index) < slot_count;
+            // Invisible layers must stay invisible, even when themed.
+            if alpha == u8::MAX || (themed && alpha != 0) {
+                return Layer::new(gid, index);
+            }
+            let v0_index = *translucent.entry((index, alpha)).or_insert_with(|| {
+                // With a full palette, prefer an opaque fallback over failing the build.
+                let Some(next) = u16::try_from(palette.len())
+                    .ok()
+                    .filter(|next| *next != u16::MAX)
+                else {
+                    return index;
+                };
+                let (blue, green, red) = palette
+                    .get(usize::from(index))
+                    .map_or((0, 0, 0), |color| (color.blue, color.green, color.red));
+                palette.push(ColorRecord::new(blue, green, red, alpha));
+                next
+            });
+            Layer::new(gid, v0_index)
+        })
+        .collect()
 }
 
 // Group at most 255 children per node, retaining the source paint order.
