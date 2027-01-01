@@ -65,7 +65,7 @@ jobs:
                   CI_TEST_SUITE: scripts-linux-x64
             - name: Upload script coverage
               if: ${{ !cancelled() && hashFiles('coverage/scripts/lcov.info') != '' }}
-              uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+              uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
               with:
                   files: coverage/scripts/lcov.info
                   flags: script-tests
@@ -137,7 +137,7 @@ jobs:
                   components: clippy, rustfmt, llvm-tools-preview
                   targets: wasm32-unknown-unknown
                   toolchain: nightly-2026-12-27
-            - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
+            - uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
               with:
                   tool: cargo-llvm-cov,cargo-nextest
             - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
@@ -164,7 +164,7 @@ jobs:
             - wait: doctests
             - name: Upload Rust coverage
               if: ${{ !cancelled() && hashFiles(format('coverage/rust-{0}/rust.lcov', matrix.suite)) != '' }}
-              uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+              uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
               with:
                   disable_search: true
                   files: coverage/rust-${{ matrix.suite }}/rust.lcov
@@ -198,7 +198,7 @@ jobs:
               with:
                   components: llvm-tools-preview
                   toolchain: nightly-2026-12-27
-            - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
+            - uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
               with:
                   tool: cargo-llvm-cov
             - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
@@ -214,7 +214,7 @@ jobs:
                   test -s coverage/napi-vitest/junit.xml
             - name: Upload Vitest-origin Rust coverage
               if: ${{ !cancelled() && hashFiles('coverage/napi-vitest/rust.lcov') != '' }}
-              uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+              uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
               with:
                   disable_search: true
                   files: coverage/napi-vitest/rust.lcov
@@ -223,7 +223,7 @@ jobs:
                   token: ${{ secrets.CODECOV_TOKEN }}
             - name: Upload Vitest-origin JS coverage
               if: ${{ !cancelled() && hashFiles('coverage/napi-vitest/js/lcov.info') != '' }}
-              uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+              uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
               with:
                   disable_search: true
                   files: coverage/napi-vitest/js/lcov.info
@@ -408,7 +408,7 @@ jobs:
                   rustup toolchain install nightly-2026-02-18 --profile minimal --component llvm-tools-preview --target wasm32-unknown-unknown
                   sudo apt-get update
                   sudo apt-get install -y clang
-            - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
+            - uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
               with:
                   tool: cargo-llvm-cov@0.9.0
             - run: pnpm pipeline browser-coverage --full
@@ -419,7 +419,7 @@ jobs:
                   test -s coverage/browser-rust/lcov.info
             - name: Upload browser JavaScript coverage
               if: ${{ !cancelled() && hashFiles('coverage/browser-js/lcov.info') != '' }}
-              uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+              uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
               with:
                   disable_search: true
                   files: coverage/browser-js/lcov.info
@@ -428,7 +428,7 @@ jobs:
                   token: ${{ secrets.CODECOV_TOKEN }}
             - name: Upload browser Rust coverage
               if: ${{ !cancelled() && hashFiles('coverage/browser-rust/lcov.info') != '' }}
-              uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+              uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
               with:
                   disable_search: true
                   files: coverage/browser-rust/lcov.info
@@ -633,7 +633,7 @@ jobs:
                   test -s coverage/lcov.info
             - name: Upload coverage reports to Codecov
               if: ${{ !cancelled() && matrix.primary && hashFiles('coverage/lcov.info') != '' }}
-              uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+              uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
               with:
                   disable_search: true
                   files: coverage/lcov.info
@@ -682,14 +682,14 @@ jobs:
             # Only after that gate may carryforward finalize intentionally absent flags.
             - name: Finalize coverage after all selected uploads
               if: ${{ steps.required.outputs.coverage == 'true' }}
-              uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+              uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
               with:
                   run_command: send-notifications
                   fail_ci_if_error: true
                   token: ${{ secrets.CODECOV_TOKEN }}
             - name: Report no coverage required for this change
               if: ${{ steps.required.outputs.coverage == 'false' }}
-              uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+              uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
               with:
                   run_command: empty-upload
                   fail_ci_if_error: true
